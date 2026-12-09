@@ -9,11 +9,10 @@ namespace ProjectADV16_3.Entities
     public class Concern
     {
         private static int autoInc = 1;
-
-        public int Id { get; set; }
-        public string Name { get; set; }
-        public List<Production> ProductionList { get; set; }
-        public Warehouse Warehouse { get; set; }
+        public int Id { get; }
+        public string Name { get; }
+        public List<Production> ProductionList { get; }
+        public Warehouse Warehouse { get; }
         public double AvailableElectricity { get; set; }
 
         public Concern(string name, Warehouse warehouse)

@@ -8,11 +8,11 @@ namespace ProjectADV16_3.Entities
     {
         private static int autoInc = 1;
 
-        public int Id { get; set; }
+        public int Id { get; }
         public string Name { get; set; }
-        public Dictionary<ResourceType, double> RequiredResourcesList { get; set; }
-        public Dictionary<ResourceType, double> ReceivedResourcesList { get; set; }
-        public int Duration { get; set; }
+        public Dictionary<ResourceType, double> RequiredResourcesList { get; }
+        public Dictionary<ResourceType, double> ReceivedResourcesList { get; }
+        public int Duration { get; }
 
         public Recipe(string name, int duration)
         {

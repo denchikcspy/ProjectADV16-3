@@ -1,7 +1,17 @@
+using ProjectADV16_3.Productions;
+
 namespace ProjectADV16_3
 {
     internal static class Program
     {
+        public static void Foo(List<IProduce> produceList)
+        {
+            foreach (var item in produceList)
+            {
+                item.bar();
+            }
+        }
+
         /// <summary>
         ///  The main entry point for the application.
         /// </summary>

@@ -22,10 +22,10 @@ namespace ProjectADV16_3.Entities
     {
         private static int autoInc = 1;
 
-        public int Id { get; set; }
+        public int Id { get; }
         public string Name { get; set; }
         public decimal Price { get; set; }
-        public ResourceType Type { get; set; }
+        public ResourceType Type { get; }
 
         public Resource(string name, decimal price, ResourceType type)
         {

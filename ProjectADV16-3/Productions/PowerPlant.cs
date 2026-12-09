@@ -6,7 +6,7 @@ using ProjectADV16_3.Entities;
 
 namespace ProjectADV16_3.Productions
 {
-    public class PowerPlant : Production
+    public class PowerPlant : Production, IProduce
     {
         public PowerPlant(string name = "Електростанція", double efficiency = 100.0)
             : base(name, efficiency)
@@ -22,6 +22,15 @@ namespace ProjectADV16_3.Productions
         public override void Produce(Warehouse warehouse, ref double availableElectricity)
         {
             ExecuteActiveRecipe(warehouse, ref availableElectricity);
+        }
+
+        public void foo(IProduce obj)
+        {
+        }
+
+        public string bar()
+        {
+            return "bar";
         }
     }
 }
