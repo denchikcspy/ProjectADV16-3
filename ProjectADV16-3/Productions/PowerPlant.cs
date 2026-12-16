@@ -1,36 +1,40 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Text;
-using ProjectADV16_3.Builders;
+﻿using ProjectADV16_3.Builders;
 using ProjectADV16_3.Entities;
 
 namespace ProjectADV16_3.Productions
 {
-    public class PowerPlant : Production, IProduce
+    public class PowerPlant : Production
     {
+        public override string ProductionType => "Електростанція";
+        public override bool IsEnergyProducer => true;
+
         public PowerPlant(string name = "Електростанція", double efficiency = 100.0)
             : base(name, efficiency)
         {
-            this.AddRecipe(
+            InitializeRecipes();
+        }
+
+        public PowerPlant(int id, string name, double efficiency = 100.0)
+            : base(id, name, efficiency)
+        {
+            InitializeRecipes();
+        }
+
+        private void InitializeRecipes()
+        {
+            AddRecipe(
                 new RecipeBuilder()
-                    .Create("Генерація електроенергії", 1)
+                    .Create(1, "Генерація на вугіллі", 1)
                     .AddRequiredResources(ResourceType.Coal, 1)
                     .AddReceivedResources(ResourceType.Electricity, 10)
                     .GetResult());
-        }
 
-        public override void Produce(Warehouse warehouse, ref double availableElectricity)
-        {
-            ExecuteActiveRecipe(warehouse, ref availableElectricity);
-        }
-
-        public void foo(IProduce obj)
-        {
-        }
-
-        public string bar()
-        {
-            return "bar";
+            AddRecipe(
+                new RecipeBuilder()
+                    .Create(2, "Генерація на паливі", 1)
+                    .AddRequiredResources(ResourceType.Fuel, 1)
+                    .AddReceivedResources(ResourceType.Electricity, 15)
+                    .GetResult());
         }
     }
 }

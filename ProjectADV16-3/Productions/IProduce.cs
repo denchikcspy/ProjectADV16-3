@@ -4,8 +4,6 @@ namespace ProjectADV16_3.Productions
 {
     public interface IProduce
     {
-        void Produce(Warehouse warehouse, ref double availableElectricity);
-
-        string bar();
+        bool Produce(Warehouse warehouse, ref double availableElectricity, out string statusMessage);
     }
 }

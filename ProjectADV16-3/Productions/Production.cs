@@ -1,43 +1,49 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
+using System.Linq;
 using ProjectADV16_3.Entities;
 
 namespace ProjectADV16_3.Productions
 {
-    public abstract class Production
+    public abstract class Production : Entity, IProduce
     {
-        private static int nextId = 1;
-        private double efficiency;
+        private readonly List<Recipe> recipes;
 
-        public int Id { get; set; }
-        public string Name { get; set; }
+        public abstract string ProductionType { get; }
+        public virtual bool IsEnergyProducer => false;
 
-        public double Efficiency
-        {
-            get => this.efficiency;
-            set
-            {
-                if (value < 0)
-                    throw new ArgumentException("Ефективність не може бути від'ємною.");
-
-                this.efficiency = value;
-            }
-        }
-
-        public List<Recipe> RecipeList { get; set; }
-        public Recipe? ActiveRecipe { get; set; }
+        public double Efficiency { get; private set; }
+        public IReadOnlyList<Recipe> RecipeList => recipes;
+        public Recipe? ActiveRecipe { get; private set; }
+        public int DaysPassed { get; private set; }
+        public string LastStatus { get; protected set; }
 
         protected Production(string name, double efficiency = 100.0)
+            : base(name)
         {
-            if (string.IsNullOrWhiteSpace(name))
-                throw new ArgumentException("Назва виробництва не може бути порожньою.");
-
-            Id = nextId++;
-            Name = name;
+            ValidateEfficiency(efficiency);
             Efficiency = efficiency;
-            RecipeList = new List<Recipe>();
+            recipes = new List<Recipe>();
             ActiveRecipe = null;
+            DaysPassed = 0;
+            LastStatus = "Очікування";
+        }
+
+        protected Production(int id, string name, double efficiency = 100.0)
+            : base(id, name)
+        {
+            ValidateEfficiency(efficiency);
+            Efficiency = efficiency;
+            recipes = new List<Recipe>();
+            ActiveRecipe = null;
+            DaysPassed = 0;
+            LastStatus = "Очікування";
+        }
+
+        public void SetEfficiency(double value)
+        {
+            ValidateEfficiency(value);
+            Efficiency = value;
         }
 
         public void AddRecipe(Recipe recipe)
@@ -45,10 +51,10 @@ namespace ProjectADV16_3.Productions
             if (recipe == null)
                 throw new ArgumentException("Рецепт не може бути null.");
 
-            if (RecipeList.Contains(recipe))
-                throw new InvalidOperationException($"Рецепт '{recipe.Name}' вже додано до виробництва '{Name}'.");
+            if (recipes.Contains(recipe))
+                throw new InvalidOperationException($"Рецепт '{recipe.Name}' вже додано до '{Name}'.");
 
-            RecipeList.Add(recipe);
+            recipes.Add(recipe);
 
             if (ActiveRecipe == null)
                 ActiveRecipe = recipe;
@@ -59,62 +65,114 @@ namespace ProjectADV16_3.Productions
             if (recipe == null)
                 throw new ArgumentException("Рецепт не може бути null.");
 
-            if (!RecipeList.Contains(recipe))
+            if (!recipes.Contains(recipe))
                 throw new InvalidOperationException($"Рецепт '{recipe.Name}' не належить виробництву '{Name}'.");
 
-            ActiveRecipe = recipe;
+            if (ActiveRecipe != recipe)
+            {
+                ActiveRecipe = recipe;
+                DaysPassed = 0;
+            }
         }
 
-        public abstract void Produce(Warehouse warehouse, ref double availableElectricity);
+        internal void RestoreProgress(int daysPassed)
+        {
+            if (daysPassed < 0)
+                throw new ArgumentException("Кількість днів не може бути від'ємною.");
 
-        protected void ExecuteActiveRecipe(Warehouse warehouse, ref double availableElectricity)
+            DaysPassed = daysPassed;
+        }
+
+        internal void RestoreActiveRecipe(int? recipeId)
+        {
+            if (!recipeId.HasValue)
+                return;
+
+            Recipe? found = recipes.FirstOrDefault(r => r.Id == recipeId.Value);
+            if (found != null)
+                ActiveRecipe = found;
+        }
+
+        public virtual bool Produce(Warehouse warehouse, ref double availableElectricity, out string statusMessage)
         {
             if (warehouse == null)
                 throw new ArgumentException("Склад не може бути null.");
 
             if (ActiveRecipe == null)
-                throw new InvalidOperationException($"У виробництва '{Name}' не вибрано активний рецепт.");
+            {
+                LastStatus = "Немає активного рецепту";
+                statusMessage = $"{Name}: {LastStatus}.";
+                return false;
+            }
 
-           
+            if (Efficiency == 0)
+            {
+                LastStatus = "Зупинено (0%)";
+                statusMessage = $"{Name}: {LastStatus}.";
+                return false;
+            }
+
+            if (DaysPassed < ActiveRecipe.Duration)
+                DaysPassed++;
+
+            if (DaysPassed < ActiveRecipe.Duration)
+            {
+                LastStatus = $"Цикл ({DaysPassed}/{ActiveRecipe.Duration})";
+                statusMessage = $"{Name}: {LastStatus}.";
+                return true;
+            }
+
             foreach (var required in ActiveRecipe.RequiredResourcesList)
             {
                 if (required.Key == ResourceType.Electricity)
                 {
                     if (availableElectricity < required.Value)
-                        throw new InvalidOperationException(
-                            $"Виробництво '{Name}': недостатньо електроенергії. Потрібно: {required.Value}, доступно: {availableElectricity}.");
+                    {
+                        LastStatus = $"Простій: мало {Resource.GetDisplayName(ResourceType.Electricity)} ({availableElectricity:0.##}/{required.Value:0.##})";
+                        statusMessage = $"{Name}: {LastStatus}.";
+                        return false;
+                    }
                 }
                 else if (!warehouse.HasResource(required.Key, required.Value))
                 {
                     double current = warehouse.GetResourceAmount(required.Key);
-                    throw new InvalidOperationException(
-                        $"Виробництво '{Name}': недостатньо ресурсу {required.Key}. Потрібно: {required.Value}, на складі: {current}.");
+                    LastStatus = $"Простій: мало {Resource.GetDisplayName(required.Key)} ({current:0.##}/{required.Value:0.##})";
+                    statusMessage = $"{Name}: {LastStatus}.";
+                    return false;
                 }
             }
 
-            
             foreach (var required in ActiveRecipe.RequiredResourcesList)
             {
                 if (required.Key == ResourceType.Electricity)
-                    availableElectricity -= required.Value;
+                    availableElectricity = Math.Round(availableElectricity - required.Value, 4);
                 else
                     warehouse.TakeResource(required.Key, required.Value);
             }
 
-            
             double multiplier = Efficiency / 100.0;
             foreach (var received in ActiveRecipe.ReceivedResourcesList)
             {
-                double producedAmount = received.Value * multiplier;
-
+                double producedAmount = Math.Round(received.Value * multiplier, 4);
                 if (producedAmount <= 0)
                     continue;
 
                 if (received.Key == ResourceType.Electricity)
-                    availableElectricity += producedAmount;
+                    availableElectricity = Math.Round(availableElectricity + producedAmount, 4);
                 else
                     warehouse.AddResource(received.Key, producedAmount);
             }
+
+            DaysPassed = 0;
+            LastStatus = "Працює";
+            statusMessage = $"{Name}: виконано '{ActiveRecipe.Name}'.";
+            return true;
+        }
+
+        private static void ValidateEfficiency(double value)
+        {
+            if (value < 0)
+                throw new ArgumentException("Ефективність не може бути від'ємною.");
         }
     }
 }

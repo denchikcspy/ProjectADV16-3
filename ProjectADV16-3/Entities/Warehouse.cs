@@ -1,20 +1,24 @@
 ﻿using System;
 using System.Collections.Generic;
-using System.Text;
 
 namespace ProjectADV16_3.Entities
 {
-    public class Warehouse
+    public class Warehouse : Entity
     {
-        private static int autoInc = 1;
+        private readonly Dictionary<ResourceType, double> resources;
 
-        public int Id { get; set; }
-        public Dictionary<ResourceType, double> ResourceList { get; set; }
+        public IReadOnlyDictionary<ResourceType, double> ResourceList => resources;
 
-        public Warehouse()
+        public Warehouse(string name = "Головний склад")
+            : base(name)
         {
-            Id = autoInc++;
-            ResourceList = new Dictionary<ResourceType, double>();
+            resources = new Dictionary<ResourceType, double>();
+        }
+
+        public Warehouse(int id, string name = "Головний склад")
+            : base(id, name)
+        {
+            resources = new Dictionary<ResourceType, double>();
         }
 
         public bool HasResource(ResourceType resourceType, double amount)
@@ -22,32 +26,47 @@ namespace ProjectADV16_3.Entities
             if (amount <= 0)
                 throw new ArgumentException("Кількість для перевірки має бути більшою за 0.");
 
-            return ResourceList.ContainsKey(resourceType) && ResourceList[resourceType] >= amount;
+            if (resourceType == ResourceType.Electricity)
+                return false;
+
+            return resources.ContainsKey(resourceType) && resources[resourceType] >= amount;
         }
 
         public double GetResourceAmount(ResourceType resourceType)
         {
-            return ResourceList.ContainsKey(resourceType) ? ResourceList[resourceType] : 0;
+            if (resourceType == ResourceType.Electricity)
+                return 0;
+
+            return resources.ContainsKey(resourceType) ? resources[resourceType] : 0;
+        }
+
+        public decimal GetTotalValue()
+        {
+            decimal total = 0m;
+            foreach (var item in resources)
+            {
+                total += (decimal)item.Value * Resource.GetDefaultPrice(item.Key);
+            }
+
+            return Math.Round(total, 2);
         }
 
         public void AddResource(ResourceType resourceType, double amount)
         {
-            if (resourceType == ResourceType.Electricity)
-                throw new InvalidOperationException("Електроенергію не можна зберігати на складі.");
+            ValidateStorageResource(resourceType);
 
             if (amount <= 0)
                 throw new ArgumentException("Кількість ресурсу для додавання має бути більшою за 0.");
 
-            if (ResourceList.ContainsKey(resourceType))
-                ResourceList[resourceType] += amount;
+            if (resources.ContainsKey(resourceType))
+                resources[resourceType] = Math.Round(resources[resourceType] + amount, 4);
             else
-                ResourceList[resourceType] = amount;
+                resources[resourceType] = Math.Round(amount, 4);
         }
 
         public void TakeResource(ResourceType resourceType, double amount)
         {
-            if (resourceType == ResourceType.Electricity)
-                throw new InvalidOperationException("Електроенергія не зберігається на складі.");
+            ValidateStorageResource(resourceType);
 
             if (amount <= 0)
                 throw new ArgumentException("Кількість ресурсу для списання має бути більшою за 0.");
@@ -56,10 +75,26 @@ namespace ProjectADV16_3.Entities
             {
                 double current = GetResourceAmount(resourceType);
                 throw new InvalidOperationException(
-                    $"Недостатньо ресурсу {resourceType} на складі. Потрібно: {amount}, в наявності: {current}.");
+                    $"Недостатньо ресурсу '{Resource.GetDisplayName(resourceType)}'. Потрібно: {amount:0.##}, на складі: {current:0.##}.");
             }
 
-            ResourceList[resourceType] -= amount;
+            resources[resourceType] = Math.Round(resources[resourceType] - amount, 4);
+        }
+
+        internal void RestoreResource(ResourceType resourceType, double amount)
+        {
+            ValidateStorageResource(resourceType);
+
+            if (amount < 0)
+                throw new ArgumentException("Кількість ресурсу з БД не може бути від'ємною.");
+
+            resources[resourceType] = Math.Round(amount, 4);
+        }
+
+        private static void ValidateStorageResource(ResourceType resourceType)
+        {
+            if (resourceType == ResourceType.Electricity)
+                throw new InvalidOperationException("Електроенергія не зберігається на складі.");
         }
     }
 }
